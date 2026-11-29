@@ -2,17 +2,18 @@ import { useEffect } from "react";
 import { Tabs } from "expo-router";
 import { View, StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Map, Calendar, BarChart3, User, LucideIcon } from "lucide-react-native";
+import { useTabBarBottomGap } from "../../lib/sheetInsets";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useChatStore, selectTotalUnread } from "../../store/useChatStore";
-import { editorial, elevation, fun, motion } from "../../lib/theme";
+import { editorial, elevation, fun, motion, TAB_BAR_PILL_HEIGHT } from "../../lib/theme";
 
 // Floating friendly tab bar (2026-10 Waze-style redesign): a white pill with a
 // bright cyan bubble behind the active icon. It occupies at most
 // TAB_BAR_HEIGHT (88) from the bottom edge — bar height + bottom gap — so the
-// screens' TAB_SCREEN_BOTTOM_PADDING still clears it.
-const BAR_HEIGHT = 62;
+// screens' TAB_SCREEN_BOTTOM_PADDING still clears it. Android's 3-button
+// navigation lifts it higher; screens ask useTabBarSpace() for that case.
+const BAR_HEIGHT = TAB_BAR_PILL_HEIGHT;
 const BAR_RADIUS = 31;
 
 const TINT = {
@@ -43,8 +44,9 @@ function TabIcon({ Icon, color, focused, isDark }: { Icon: LucideIcon; color: st
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
-  const insets = useSafeAreaInsets();
-  const bottomGap = Math.max(insets.bottom - 10, 12);
+  // Dips into the home indicator / gesture handle, but sits fully above
+  // Android's 3-button bar (which would otherwise hide the tab labels).
+  const bottomGap = useTabBarBottomGap();
   // Unread chat messages, visible from every tab (ChatWatcher counts them).
   const unreadChats = useChatStore(selectTotalUnread);
 

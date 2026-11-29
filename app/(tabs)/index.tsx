@@ -48,6 +48,7 @@ function tripStops(trip: any): Array<{ lat: number; lng: number }> {
   return list.filter((p: any) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng));
 }
 import { buildWebLink } from "../../lib/deepLinks";
+import { useTabBarSpace } from "../../lib/sheetInsets";
 import { cancelRide } from "../../lib/cancelRide";
 import { co2Share } from "../../lib/completeTrip";
 import { formatClockTime } from "../../lib/format";
@@ -135,20 +136,29 @@ function CommuterMarker({ commuter, searchMode, onPress }: CommuterMarkerProps) 
   const isLookingForDriver = searchMode === 'rider';
   const markerColor = isLookingForDriver ? COLORS.primary : COLORS.accent;
 
+  // MarkerView, not PointAnnotation: iOS snapshots a PointAnnotation's view
+  // before its SVG icon has drawn, which left a plain circle.
   return (
-    <PointAnnotation
+    <MarkerView
       id={`commuter-${commuter.id}`}
       coordinate={[commuter.origin_long, commuter.origin_lat]}
-      onSelected={onPress}
+      allowOverlap
     >
-      <View collapsable={false} style={[styles.customMarker, { backgroundColor: markerColor }]}>
-        {isLookingForDriver ? (
-          <Car size={20} color={COLORS.white} />
-        ) : (
-          <Users size={20} color={COLORS.white} />
-        )}
-      </View>
-    </PointAnnotation>
+      <TouchableOpacity
+        onPress={onPress}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={isLookingForDriver ? "Commuter who drives" : "Commuter who needs a ride"}
+      >
+        <View style={[styles.customMarker, { backgroundColor: markerColor }]}>
+          {isLookingForDriver ? (
+            <Car size={20} color={COLORS.white} />
+          ) : (
+            <Users size={20} color={COLORS.white} />
+          )}
+        </View>
+      </TouchableOpacity>
+    </MarkerView>
   );
 }
 
@@ -525,6 +535,9 @@ export default function MapScreen() {
   // Safe-area top inset so floating overlays don't land under the iOS
   // clock / Dynamic Island.
   const insets = useSafeAreaInsets();
+  // The active-trip card floats above the tab bar: 100 clears it on iPhone and
+  // with gesture navigation; Android's 3-button navigation lifts the bar higher.
+  const activeCardBottom = Math.max(100, useTabBarSpace() + 14);
 
   // ✅ PROFILE STATE
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
@@ -1559,20 +1572,22 @@ export default function MapScreen() {
           </ShapeSource>
         )}
 
-        {/* Home / Work pins (Stage 2) — shown while idle. */}
+        {/* Home / Work pins (Stage 2) — shown while idle. MarkerView, not
+            PointAnnotation: iOS snapshots a PointAnnotation's view before its
+            SVG icon has drawn, so the pins showed as plain circles there. */}
         {!activeTrip && places?.homeLat != null && places?.homeLng != null && (
-          <PointAnnotation id="home-place" coordinate={[places.homeLng, places.homeLat]}>
-            <View collapsable={false} style={[styles.placePin, { backgroundColor: COLORS.primary }]}>
+          <MarkerView id="home-place" coordinate={[places.homeLng, places.homeLat]} allowOverlap>
+            <View pointerEvents="none" style={[styles.placePin, { backgroundColor: COLORS.primary }]}>
               <House size={16} color={COLORS.white} strokeWidth={2.25} />
             </View>
-          </PointAnnotation>
+          </MarkerView>
         )}
         {!activeTrip && places?.workLat != null && places?.workLng != null && (
-          <PointAnnotation id="work-place" coordinate={[places.workLng, places.workLat]}>
-            <View collapsable={false} style={[styles.placePin, { backgroundColor: COLORS.green }]}>
+          <MarkerView id="work-place" coordinate={[places.workLng, places.workLat]} allowOverlap>
+            <View pointerEvents="none" style={[styles.placePin, { backgroundColor: COLORS.green }]}>
               <Briefcase size={16} color={COLORS.white} strokeWidth={2.25} />
             </View>
-          </PointAnnotation>
+          </MarkerView>
         )}
 
         {/* Route Line — real roads via Mapbox Directions, or the chosen
@@ -1830,7 +1845,7 @@ export default function MapScreen() {
 
       {/* Active Trip Summary Card - Only show for solo trips or when not searching */}
       {activeTrip && searchStatus === 'idle' && (
-        <View style={[styles.activeCard, { backgroundColor: TC.surface }]}>
+        <View style={[styles.activeCard, { backgroundColor: TC.surface, bottom: activeCardBottom }]}>
           <View>
             <Text style={[styles.activeTripTitle, { color: TC.text }]}>
               Trip to {activeTrip.destination.description.split(',')[0]}

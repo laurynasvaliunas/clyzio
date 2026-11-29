@@ -52,6 +52,74 @@ function modeColor(mode: string | null): string | null {
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
+export interface CalendarCell {
+  key: string;
+  day: number | null;
+  color: string | null;
+  today: boolean;
+}
+
+/**
+ * The month containing `now` as Monday-first weeks of exactly seven cells
+ * (empty cells before day 1 and after the last day), each day coloured by its
+ * dominant completed-commute mode.
+ */
+export function buildMonthWeeks(
+  now: Date,
+  rides: CalendarRide[],
+): { monthLabel: string; weeks: CalendarCell[][] } {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const first = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  // Monday-first offset (JS getDay: 0=Sun).
+  const startOffset = (first.getDay() + 6) % 7;
+
+  // Tally modes per day-of-month for the current month.
+  const perDay: Record<number, Record<string, number>> = {};
+  for (const r of rides) {
+    if (!r.completed_at) continue;
+    const d = new Date(r.completed_at);
+    if (d.getFullYear() !== year || d.getMonth() !== month) continue;
+    const day = d.getDate();
+    const mode = r.transport_mode ?? "unknown";
+    perDay[day] = perDay[day] || {};
+    perDay[day][mode] = (perDay[day][mode] ?? 0) + 1;
+  }
+
+  const dominantColor = (day: number): string | null => {
+    const tally = perDay[day];
+    if (!tally) return null;
+    let best: string | null = null;
+    let bestN = 0;
+    for (const [mode, n] of Object.entries(tally)) {
+      if (n > bestN) { best = mode; bestN = n; }
+    }
+    return modeColor(best);
+  };
+
+  const cells: CalendarCell[] = [];
+  for (let i = 0; i < startOffset; i++) cells.push({ key: `pad-${i}`, day: null, color: null, today: false });
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push({
+      key: `d-${day}`,
+      day,
+      color: dominantColor(day),
+      today: day === now.getDate(),
+    });
+  }
+  // Fill the last week, so every row has seven cells.
+  for (let i = 0; cells.length % 7 !== 0; i++) cells.push({ key: `tail-${i}`, day: null, color: null, today: false });
+
+  const weeks: CalendarCell[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+
+  return {
+    monthLabel: now.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
+    weeks,
+  };
+}
+
 export default function CommuteCalendar({ rides, isDark = false }: Props) {
   const surface = isDark ? COLORS.surfaceDark : COLORS.surface;
   const ink = isDark ? COLORS.inkDark : COLORS.ink;
@@ -59,54 +127,7 @@ export default function CommuteCalendar({ rides, isDark = false }: Props) {
   const emptyCell = isDark ? COLORS.emptyCellDark : COLORS.emptyCell;
 
   // Build the current month grid + per-day dominant-mode colour.
-  const { monthLabel, cells } = useMemo(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const first = new Date(year, month, 1);
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    // Monday-first offset (JS getDay: 0=Sun).
-    const startOffset = (first.getDay() + 6) % 7;
-
-    // Tally modes per day-of-month for the current month.
-    const perDay: Record<number, Record<string, number>> = {};
-    for (const r of rides) {
-      if (!r.completed_at) continue;
-      const d = new Date(r.completed_at);
-      if (d.getFullYear() !== year || d.getMonth() !== month) continue;
-      const day = d.getDate();
-      const mode = r.transport_mode ?? "unknown";
-      perDay[day] = perDay[day] || {};
-      perDay[day][mode] = (perDay[day][mode] ?? 0) + 1;
-    }
-
-    const dominantColor = (day: number): string | null => {
-      const tally = perDay[day];
-      if (!tally) return null;
-      let best: string | null = null;
-      let bestN = 0;
-      for (const [mode, n] of Object.entries(tally)) {
-        if (n > bestN) { best = mode; bestN = n; }
-      }
-      return modeColor(best);
-    };
-
-    const out: Array<{ key: string; day: number | null; color: string | null; today: boolean }> = [];
-    for (let i = 0; i < startOffset; i++) out.push({ key: `pad-${i}`, day: null, color: null, today: false });
-    for (let day = 1; day <= daysInMonth; day++) {
-      out.push({
-        key: `d-${day}`,
-        day,
-        color: dominantColor(day),
-        today: day === now.getDate(),
-      });
-    }
-
-    return {
-      monthLabel: now.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
-      cells: out,
-    };
-  }, [rides]);
+  const { monthLabel, weeks } = useMemo(() => buildMonthWeeks(new Date(), rides), [rides]);
 
   return (
     <View style={[styles.card, { backgroundColor: surface }]}>
@@ -119,20 +140,27 @@ export default function CommuteCalendar({ rides, isDark = false }: Props) {
         ))}
       </View>
 
-      <View style={styles.grid}>
-        {cells.map((c) => (
-          <View key={c.key} style={styles.cellWrap}>
-            {c.day != null && (
-              <View
-                style={[
-                  styles.cell,
-                  { backgroundColor: c.color ?? emptyCell },
-                  c.today && styles.cellToday,
-                ]}
-              >
-                <Text style={[styles.cellText, { color: c.color ? "#fff" : inkSoft }]}>{c.day}</Text>
+      {/* One row per week, each cell flex: 1, lines up with the weekday
+          header. (A single wrapping grid of 1/7-width cells broke: rounding
+          wrapped rows after six days, so dates sat under the wrong weekday.) */}
+      <View>
+        {weeks.map((week, w) => (
+          <View key={`week-${w}`} style={styles.gridRow}>
+            {week.map((c) => (
+              <View key={c.key} style={styles.cellWrap}>
+                {c.day != null && (
+                  <View
+                    style={[
+                      styles.cell,
+                      { backgroundColor: c.color ?? emptyCell },
+                      c.today && styles.cellToday,
+                    ]}
+                  >
+                    <Text style={[styles.cellText, { color: c.color ? "#fff" : inkSoft }]}>{c.day}</Text>
+                  </View>
+                )}
               </View>
-            )}
+            ))}
           </View>
         ))}
       </View>
@@ -169,9 +197,9 @@ const styles = StyleSheet.create({
   month: { fontSize: 12, marginTop: 2, marginBottom: 12 },
   weekRow: { flexDirection: "row", marginBottom: 6 },
   weekday: { flex: 1, textAlign: "center", fontSize: 11, fontWeight: "600" },
-  grid: { flexDirection: "row", flexWrap: "wrap" },
+  gridRow: { flexDirection: "row" },
   cellWrap: {
-    width: `${100 / 7}%`,
+    flex: 1,
     aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",

@@ -18,7 +18,8 @@ import { LogOut, Check, Settings, CalendarRange } from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
 import { signOut } from "../../lib/signOut";
 import { useTheme } from "../../contexts/ThemeContext";
-import { getThemeColors, TAB_SCREEN_BOTTOM_PADDING } from "../../lib/theme";
+import { getThemeColors } from "../../lib/theme";
+import { useTabScreenBottomPadding } from "../../lib/sheetInsets";
 import { useToast } from "../../contexts/ToastContext";
 import ProfileEditor from "../../components/ProfileEditor";
 import CommuteMixEditor, {
@@ -121,6 +122,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { isDark } = useTheme();
   const TC = getThemeColors(isDark);
+  // Clears the floating tab bar, which sits higher with Android 3-button navigation.
+  const bottomPad = useTabScreenBottomPadding();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -355,7 +358,7 @@ export default function ProfileScreen() {
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
 
-        <View style={{ height: TAB_SCREEN_BOTTOM_PADDING }} />
+        <View style={{ height: bottomPad }} />
       </KeyboardScroll>
     </SafeAreaView>
   );

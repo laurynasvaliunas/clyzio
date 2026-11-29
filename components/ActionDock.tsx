@@ -5,6 +5,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { Picto } from "./ui/editorial";
 import { editorial, typography } from "../lib/theme/tokens";
 import { elevation as ELEVATION } from "../lib/theme/tokens";
+import { useTabBarSpace } from "../lib/sheetInsets";
 
 interface ActionDockProps {
   onPress: () => void;
@@ -13,6 +14,9 @@ interface ActionDockProps {
 
 export default function ActionDock({ onPress, hasRoute = false }: ActionDockProps) {
   const { isDark } = useTheme();
+  // 104 clears the floating tab bar on iPhone and with gesture navigation;
+  // Android's 3-button navigation lifts the bar higher.
+  const bottom = Math.max(104, useTabBarSpace() + 18);
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -20,7 +24,7 @@ export default function ActionDock({ onPress, hasRoute = false }: ActionDockProp
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { bottom }]}>
       <View style={[styles.pill, isDark && styles.pillDark]}>
         <TouchableOpacity
           style={styles.touchable}

@@ -7,6 +7,7 @@ import { ArrowRight, Pencil, Leaf } from "lucide-react-native";
 import ModeIcon from "./ModeIcon";
 import { elevation as ELEVATION, getGlass, gradients, fun, depth } from "../lib/theme/tokens";
 import { MODE_FACTORS } from "../lib/emissionFactors";
+import { useTabBarSpace } from "../lib/sheetInsets";
 import { PressableScale } from "./ui";
 
 /**
@@ -123,9 +124,13 @@ export default function CommuteHomeCard({
         ? "Zero-emission trip"
         : null;
 
+  // 100 clears the floating tab bar on iPhone and with gesture navigation;
+  // Android's 3-button navigation lifts the bar higher.
+  const bottom = Math.max(100, useTabBarSpace() + 14);
+
   return (
     <View
-      style={styles.wrap}
+      style={[styles.wrap, { bottom }]}
       pointerEvents="box-none"
       onLayout={(e) => onHeightChange?.(e.nativeEvent.layout.height)}
     >

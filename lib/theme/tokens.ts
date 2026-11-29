@@ -162,6 +162,12 @@ export const getPalette = (isDark: boolean) =>
 export const TAB_BAR_HEIGHT = 88;
 /** Bottom padding for a tab screen's scroll content: clears the bar + 16 pt. */
 export const TAB_SCREEN_BOTTOM_PADDING = TAB_BAR_HEIGHT + 16;
+/**
+ * Height of the floating tab bar pill itself. TAB_BAR_HEIGHT budgets the bar
+ * plus its bottom gap; Android's 3-button navigation needs more than that
+ * budget, so screens ask `useTabBarSpace` (lib/sheetInsets.ts) for the real space.
+ */
+export const TAB_BAR_PILL_HEIGHT = 62;
 
 export const spacing = {
   0: 0,

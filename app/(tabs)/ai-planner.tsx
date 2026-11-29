@@ -34,7 +34,8 @@ import { searchAddresses, MIN_QUERY_LENGTH, type AddressSuggestion } from "../..
 import { supabase } from "../../lib/supabase";
 import { useAIStore, CommuteSuggestion } from "../../store/useAIStore";
 import { useTheme } from "../../contexts/ThemeContext";
-import { getThemeColors, TAB_SCREEN_BOTTOM_PADDING } from "../../lib/theme";
+import { getThemeColors } from "../../lib/theme";
+import { useTabScreenBottomPadding } from "../../lib/sheetInsets";
 import { haversineKm, computeLocalModes, MODES, CAR_CO2, CAR_COST, WORKING_DAYS, LocalMode } from "../../lib/commuteUtils";
 import CarpoolMatchModal from "../../components/CarpoolMatchModal";
 import { elevation as ELEVATION } from "../../lib/theme/tokens";
@@ -522,6 +523,8 @@ export default function AIPlannerScreen() {
   const router = useRouter();
   const { isDark } = useTheme();
   const TC = getThemeColors(isDark);
+  // Clears the floating tab bar, which sits higher with Android 3-button navigation.
+  const bottomPad = useTabScreenBottomPadding();
   const {
     commuteResult, isLoadingCommute, commuteError, fetchCommuteSuggestions, clearCommuteResult,
     carpoolResult, isLoadingCarpool, fetchCarpoolMatches, clearCarpoolResult,
@@ -959,7 +962,7 @@ export default function AIPlannerScreen() {
           </View>
         )}
 
-        <View style={{ height: TAB_SCREEN_BOTTOM_PADDING }} />
+        <View style={{ height: bottomPad }} />
       </KeyboardScroll>
 
       {/* Carpool Match Modal */}

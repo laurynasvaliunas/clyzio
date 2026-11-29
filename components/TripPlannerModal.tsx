@@ -36,6 +36,7 @@ import { formatCO2kg, formatTimeOfDay } from "../lib/format";
 import * as Haptics from "expo-haptics";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tabBarSpace, useSheetBottomPadding, usesButtonNavigation } from "../lib/sheetInsets";
 import { supabase } from "../lib/supabase";
 import { friendlyError } from "../lib/friendlyError";
 import { useToast } from "../contexts/ToastContext";
@@ -91,6 +92,9 @@ const newStop = (): PlannerStop => ({ key: `stop-${++stopSeq}`, coords: null, de
 
 /** One vertical gap between every stacked block in the sheet. */
 const GAP = 12;
+
+/** The pinned footer's bottom padding before it clears Android's navigation bar. */
+const FOOTER_BASE_PADDING = 32;
 
 // Base transport modes, in the design's display order — "my_car" co2 is
 // patched at runtime from user's fuel type
@@ -288,9 +292,17 @@ const TripPlannerModal: React.FC<TripPlannerModalProps> = ({ visible, onClose, o
   const keyboardHeight = useKeyboardState((k) => (k.isVisible ? k.height : 0));
   const keyboardOpen = keyboardHeight > 0;
   const sheetSize = plannerSheetSize(height, keyboardHeight, insets.top);
+  // The pinned footer sits on the sheet's bottom edge. This Modal draws under
+  // Android's navigation bar, and a fixed 32 left half the button behind the
+  // 48 dp 3-button bar; iOS keeps 32.
+  const footerPad = useSheetBottomPadding(FOOTER_BASE_PADDING);
   const destInputRef = useRef<TextInput>(null);
-  // Tab bar height = standard 49px + device bottom safe area (home indicator)
-  const TAB_BAR_HEIGHT = 49 + insets.bottom;
+  // Tab bar height = standard 49px + device bottom safe area (home indicator).
+  // With Android 3-button navigation the floating bar sits higher, above the
+  // system bar, so use its real space there.
+  const TAB_BAR_HEIGHT = usesButtonNavigation(Platform.OS, insets.bottom)
+    ? tabBarSpace(Platform.OS, insets.bottom)
+    : 49 + insets.bottom;
   const [step, setStep] = useState<"location" | "mode">("location");
   const [role, setRole] = useState<"solo" | "driver" | "rider">("solo");
   
@@ -959,7 +971,8 @@ const TripPlannerModal: React.FC<TripPlannerModalProps> = ({ visible, onClose, o
             showsVerticalScrollIndicator={false}
             // The focused address AND its suggestion list stay above the keyboard.
             bottomOffset={ADDRESS_FIELD_OFFSET}
-            contentContainerStyle={{ paddingBottom: keyboardOpen ? 24 : 120 }}
+            // Room for the pinned footer, which grows with footerPad on Android.
+            contentContainerStyle={{ paddingBottom: keyboardOpen ? 24 : 120 + (footerPad - FOOTER_BASE_PADDING) }}
           >
             {/* ── Role selector (top) — Solo, Driver, Passenger are all handled
                  inline in this sheet (Passenger is the "rider" role). ── */}
@@ -982,8 +995,11 @@ const TripPlannerModal: React.FC<TripPlannerModalProps> = ({ visible, onClose, o
                     accessibilityLabel={`${label} - ${sub}`}
                   >
                     <Icon size={24} color={tint} />
-                    <Text style={[styles.roleSelectorLabel, { color: tint }]}>{label}</Text>
-                    <Text style={styles.roleSelectorSub} numberOfLines={1}>{sub}</Text>
+                    {/* One line each: with large text "Passenger" broke into
+                        "Passeng / er" in a third of a narrow phone. Shrink it
+                        to fit instead. */}
+                    <Text style={[styles.roleSelectorLabel, { color: tint }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{label}</Text>
+                    <Text style={styles.roleSelectorSub} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -1288,7 +1304,7 @@ const TripPlannerModal: React.FC<TripPlannerModalProps> = ({ visible, onClose, o
           {/* Submit button — pinned to bottom, hidden while minimized and while
               typing (the keyboard needs the room; it returns when it closes). */}
           {!isMinimized && modeReady && !keyboardOpen && (
-            <View style={styles.submitBtn}>
+            <View style={[styles.submitBtn, { paddingBottom: footerPad }]}>
               {role !== "solo" ? (
                 <TouchableOpacity
                   style={[styles.btn, isSubmittingCarpool && styles.btnDisabled]}
@@ -1707,7 +1723,7 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 32,
+    // paddingBottom is set inline (footerPad) so it clears Android's nav bar.
     backgroundColor: "white",
   },
 

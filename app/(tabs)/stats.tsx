@@ -33,7 +33,8 @@ import { supabase } from "../../lib/supabase";
 import CostSavingsCard from "../../components/CostSavingsCard";
 import { modeIconFor } from "../../components/ModeIcon";
 import { useTheme } from "../../contexts/ThemeContext";
-import { getThemeColors, TAB_SCREEN_BOTTOM_PADDING } from "../../lib/theme";
+import { getThemeColors } from "../../lib/theme";
+import { useTabScreenBottomPadding } from "../../lib/sheetInsets";
 import { getLevelInfo } from "../../lib/gamification";
 import { co2Share } from "../../lib/completeTrip";
 import { DeptSkyline } from "../../components/three";
@@ -260,6 +261,8 @@ export default function StatsScreen() {
   const router = useRouter();
   const { isDark } = useTheme();
   const TC = getThemeColors(isDark);
+  // Clears the floating tab bar, which sits higher with Android 3-button navigation.
+  const bottomPad = useTabScreenBottomPadding();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [activeView, setActiveView] = useState<StatsView>("personal");
@@ -933,7 +936,7 @@ export default function StatsScreen() {
           </>
         )}
 
-        <View style={{ height: TAB_SCREEN_BOTTOM_PADDING }} />
+        <View style={{ height: bottomPad }} />
       </ScrollView>
 
       {/* Badge Modal */}

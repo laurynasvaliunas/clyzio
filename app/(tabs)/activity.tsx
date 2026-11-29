@@ -28,7 +28,8 @@ import TripCompletionModal from "../../components/TripCompletionModal";
 import ModeIcon from "../../components/ModeIcon";
 import CommuteCalendar, { type CalendarRide } from "../../components/CommuteCalendar";
 import { useTheme } from "../../contexts/ThemeContext";
-import { getThemeColors, TAB_SCREEN_BOTTOM_PADDING } from "../../lib/theme";
+import { getThemeColors } from "../../lib/theme";
+import { useTabScreenBottomPadding } from "../../lib/sheetInsets";
 import { formatCO2 } from "../../lib/format";
 // Gamification math now lives server-side in the `complete-trip` edge fn.
 // Profile counters (xp_points / total_co2_saved / trips_completed / badges)
@@ -318,6 +319,8 @@ export default function ActivityScreen() {
   const router = useRouter();
   const { isDark } = useTheme();
   const TC = getThemeColors(isDark);
+  // Clears the floating tab bar, which sits higher with Android 3-button navigation.
+  const bottomPad = useTabScreenBottomPadding();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<TabType>("upcoming");
   const [loading, setLoading] = useState(true);
@@ -591,7 +594,7 @@ export default function ActivityScreen() {
            explanation of what this tab will fill up with (it used to be a
            ListHeaderComponent, so it never rendered for them). */
         <ScrollView
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -615,7 +618,7 @@ export default function ActivityScreen() {
           data={rides}
           keyExtractor={(item) => item.id}
           renderItem={renderCard}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -716,7 +719,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
-    paddingBottom: TAB_SCREEN_BOTTOM_PADDING,
+    // paddingBottom is set inline (bottomPad) so it clears the tab bar.
     gap: 12
   },
   

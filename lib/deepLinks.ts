@@ -23,6 +23,7 @@ export type DeepLinkTarget =
   | { type: 'unknown'; url: string };
 
 const APP_SCHEME = 'clyzio://';
+const APP_SCHEME_NAME = APP_SCHEME.slice(0, -'://'.length);
 // Canonical web host for universal links. Must match `ios.associatedDomains`
 // and the Android intentFilters in app.config.ts, and the AASA /
 // assetlinks.json files hosted at the domain root.
@@ -55,7 +56,14 @@ export function buildWebLink(t: ShareTarget): string {
 export function parseLink(url: string): DeepLinkTarget {
   try {
     const parsed = Linking.parse(url);
-    const path = parsed.path ?? '';
+    // `clyzio://ride/<id>` parses with "ride" as the HOST and only "<id>" as
+    // the path, while `https://clyzio.com/ride/<id>` keeps both in the path.
+    // Put the host back in front for our own scheme so both shapes match
+    // (without this every custom-scheme link fell through to "unknown").
+    const path =
+      parsed.scheme === APP_SCHEME_NAME && parsed.hostname
+        ? [parsed.hostname, parsed.path].filter(Boolean).join('/')
+        : (parsed.path ?? '');
     const qp = (parsed.queryParams ?? {}) as Record<string, unknown>;
     const [head, tail] = path.split('/');
     // Password-recovery deep link has no tail (clyzio://reset-password#tokens…).
