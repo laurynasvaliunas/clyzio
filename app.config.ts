@@ -33,6 +33,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.clyzio.app',
+    // Signing team for Xcode builds (same as eas.json). Without it a clean
+    // `expo prebuild` leaves DEVELOPMENT_TEAM unset and signing breaks.
+    appleTeamId: 'Q8P66YD7GQ',
     // No buildNumber here: build numbers live on EAS (eas.json
     // appVersionSource: "remote", with autoIncrement) — check/set them with
     // `eas build:version:get` / `eas build:version:set`. Xcode uploads bump
@@ -187,6 +190,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         color: '#00565A',
       },
     ],
+    // iOS 27 SDK / Xcode 27: UIScene life cycle (the app crashes at launch without it)
+    // and pod deployment targets of at least iOS 15. See the plugin's header comment.
+    './plugins/withUIScene',
   ],
   updates: {
     url: 'https://u.expo.dev/565dc638-6385-4dcf-885d-8abd3f0d9c30',
